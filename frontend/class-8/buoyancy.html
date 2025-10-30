@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Archimedes Principle - AI Labs</title>
+    <link rel="stylesheet" href="/prose.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            overflow-x: hidden;
+        }
+        .top-nav {
+            background: white;
+            padding: 15px 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .nav-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+        }
+        .back-link {
+            color: #0083b0;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        
+        .experiment-toggle {
+            position: fixed;
+            top: 80px;
+            right: 30px;
+            z-index: 99;
+            background: #0083b0;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 131, 176, 0.3);
+            transition: all 0.3s;
+        }
+        .experiment-toggle:hover {
+            background: #006d94;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 131, 176, 0.4);
+        }
+        .experiment-toggle.active {
+            background: #dc3545;
+        }
+        
+        .content-wrapper {
+            display: flex;
+            min-height: calc(100vh - 60px);
+            position: relative;
+        }
+        
+        .theory-panel {
+            flex: 1;
+            background: white;
+            overflow-y: auto;
+            transition: margin-right 0.3s ease;
+        }
+        .theory-panel.experiment-open {
+            margin-right: 33.33%;
+        }
+        
+        .experiment-panel {
+            position: fixed;
+            right: -40%;
+            top: 60px;
+            width: 33.33%;
+            min-width: 26.67%;
+            max-width: 50%;
+            height: calc(100vh - 60px);
+            background: white;
+            box-shadow: -4px 0 12px rgba(0,0,0,0.1);
+            transition: right 0.3s ease;
+            z-index: 90;
+            display: flex;
+            flex-direction: column;
+            resize: horizontal;
+            overflow: auto;
+        }
+        .experiment-panel.open {
+            right: 0;
+        }
+        
+        .resize-handle {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: #e0e0e0;
+            cursor: ew-resize;
+            transition: background 0.2s;
+        }
+        .resize-handle:hover {
+            background: #0083b0;
+        }
+        
+        .experiment-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        
+        .visualization-container {
+            background: #e8f4f8;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .viz-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .canvas-container {
+            background: white;
+            border-radius: 4px;
+            padding: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        
+        .controls-container {
+            background: #fafafa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #0083b0;
+        }
+        
+        .control-group {
+            margin-bottom: 20px;
+        }
+        .control-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 8px;
+        }
+        .control-value {
+            float: right;
+            color: #0083b0;
+            font-weight: 600;
+        }
+        select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 4px;
+            font-size: 13px;
+            background: white;
+        }
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            outline: none;
+            border-radius: 3px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            width: 16px;
+            height: 16px;
+            background: #0083b0;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        button.run-btn {
+            width: 100%;
+            padding: 12px;
+            background: #0083b0;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        button.run-btn:hover {
+            background: #006d94;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin-top: 15px;
+        }
+        .stat-box {
+            background: white;
+            padding: 12px;
+            border-radius: 4px;
+            border-left: 3px solid #0083b0;
+        }
+        .stat-label {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 4px;
+        }
+        .stat-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 4px;
+            padding: 15px;
+            height: 200px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-top: 15px;
+        }
+        
+        .status-message {
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 12px;
+            font-size: 12px;
+            display: none;
+        }
+        .status-message.show { display: block; }
+        .status-message.info { background: #e3f2fd; color: #1565c0; }
+        .status-message.success { background: #e8f5e9; color: #2e7d32; }
+        .status-message.error { background: #ffebee; color: #c62828; }
+        
+        @media (max-width: 768px) {
+            .experiment-toggle {
+                top: 70px;
+                right: 15px;
+                padding: 10px 20px;
+                font-size: 13px;
+            }
+            
+            .experiment-panel {
+                width: 90%;
+                max-width: 90%;
+                right: -100%;
+            }
+            
+            .theory-panel.experiment-open {
+                margin-right: 0;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="top-nav">
+        <div class="nav-title">Archimedes Principle - Buoyancy - Class 8 Physics</div>
+        <a href="/" class="back-link">Back to Home</a>
+    </div>
+    
+    <button class="experiment-toggle" id="experimentToggle">
+        Open Experiment
+    </button>
+    
+    <div class="content-wrapper">
+        <div class="theory-panel" id="theoryPanel">
+            <article class="prose">
+                <h1>Archimedes Principle and Buoyancy</h1>
+                
+                <p>Why do ships made of steel float while a small coin sinks? Why is it easier to lift a heavy rock underwater than on land? The answer lies in one of the most elegant principles in physics, discovered over 2000 years ago by the Greek mathematician Archimedes.</p>
+                
+                <h2>The Story of Archimedes</h2>
+                
+                <p>According to legend, King Hiero II of Syracuse asked Archimedes to determine whether his new crown was pure gold or mixed with silver, without damaging it. While pondering this problem in his bath, Archimedes noticed that the water level rose as he got in. He suddenly realized that he could compare the volume of water displaced by the crown to the volume displaced by an equal weight of pure gold.</p>
+                
+                <p>Excited by his discovery, he allegedly ran through the streets naked, shouting "Eureka!" (I have found it!). This moment led to the formulation of what we now call Archimedes' Principle, one of the foundational concepts in fluid mechanics.</p>
+                
+                <h2>Archimedes Principle</h2>
+                
+                <p>Archimedes' Principle states: When a body is immersed fully or partially in a fluid, it experiences an upward force equal to the weight of the fluid displaced by it. This upward force is called the buoyant force or buoyancy.</p>
+                
+                <p>Mathematically, we express this as:</p>
+                
+                <div class="formula">F_buoyant = ρ_liquid × V_displaced × g</div>
+                
+                <p>Where ρ (rho) is the density of the liquid, V is the volume of fluid displaced, and g is the acceleration due to gravity (9.81 m/s²).</p>
+                
+                <p>This principle applies to all fluids—both liquids and gases. It explains why helium balloons rise in air and why submarines can control their depth by adjusting their overall density.</p>
+                
+                <h2>Understanding Density</h2>
+                
+                <p>Density is the key concept that determines whether an object will float or sink. It is defined as mass per unit volume:</p>
+                
+                <div class="formula">Density (ρ) = Mass / Volume</div>
+                
+                <p>Density is typically measured in kilograms per cubic meter (kg/m³) or grams per cubic centimeter (g/cm³). Different materials have vastly different densities:</p>
+                
+                <ul>
+                    <li><strong>Air:</strong> 1.2 kg/m³ at sea level</li>
+                    <li><strong>Cork:</strong> 240 kg/m³</li>
+                    <li><strong>Ice:</strong> 920 kg/m³</li>
+                    <li><strong>Water:</strong> 1000 kg/m³</li>
+                    <li><strong>Salt water:</strong> 1125 kg/m³</li>
+                    <li><strong>Aluminum:</strong> 2700 kg/m³</li>
+                    <li><strong>Iron:</strong> 7870 kg/m³</li>
+                    <li><strong>Gold:</strong> 19,300 kg/m³</li>
+                </ul>
+                
+                <p>The relationship between the density of an object and the density of the fluid it's placed in determines its behavior.</p>
+                
+                <h2>Floating, Sinking, and Neutral Buoyancy</h2>
+                
+                <p>Whether an object floats or sinks depends on the balance between two forces: the buoyant force (upward) and the weight of the object (downward).</p>
+                
+                <h3>When Objects Float</h3>
+                
+                <p>An object floats when its density is less than the density of the fluid (ρ_object < ρ_fluid). In this case, the buoyant force exceeds the object's weight. The object will rise until it reaches an equilibrium position where it's only partially submerged.</p>
+                
+                <p>At this equilibrium, the volume of displaced fluid (and thus the buoyant force) decreases until it exactly equals the object's weight. This is why ice cubes float with about 90% of their volume underwater—because ice is about 90% as dense as water.</p>
+                
+                <h3>When Objects Sink</h3>
+                
+                <p>An object sinks when its density is greater than the density of the fluid (ρ_object > ρ_fluid). The object's weight exceeds the maximum possible buoyant force (which occurs when the object is fully submerged). A net downward force pulls the object to the bottom.</p>
+                
+                <p>Even though the object sinks, it still experiences buoyancy. This is why objects feel lighter underwater—you're lifting the object's weight minus the buoyant force acting on it.</p>
+                
+                <h3>Neutral Buoyancy</h3>
+                
+                <p>When an object's density exactly equals the fluid's density (ρ_object = ρ_fluid), we have neutral buoyancy. The buoyant force exactly equals the object's weight, resulting in zero net force. The object can remain suspended at any depth without rising or sinking.</p>
+                
+                <p>Submarines achieve neutral buoyancy by carefully controlling their average density using ballast tanks. Divers also adjust their buoyancy using weighted belts and buoyancy compensators to hover effortlessly underwater.</p>
+                
+                <h2>The Physics of Buoyant Force</h2>
+                
+                <p>Why does buoyant force exist? It arises from the pressure difference between the top and bottom of a submerged object.</p>
+                
+                <p>In a fluid at rest, pressure increases with depth. The bottom surface of a submerged object experiences greater pressure than its top surface. This pressure difference creates a net upward force—the buoyant force.</p>
+                
+                <p>The weight of an object is given by:</p>
+                
+                <div class="formula">W = ρ_object × V_object × g</div>
+                
+                <p>For a fully submerged object, V_displaced = V_object. Therefore:</p>
+                
+                <div class="formula">F_buoyant = ρ_fluid × V_object × g</div>
+                
+                <p>The net force is:</p>
+                
+                <div class="formula">F_net = F_buoyant - W = (ρ_fluid - ρ_object) × V_object × g</div>
+                
+                <p>If F_net is positive (ρ_fluid > ρ_object), the object experiences a net upward force and floats. If F_net is negative (ρ_fluid < ρ_object), the object sinks.</p>
+                
+                <h2>Partial Submersion and Floating</h2>
+                
+                <p>When an object floats in equilibrium, only part of it is submerged. The fraction submerged is directly related to the density ratio:</p>
+                
+                <div class="formula">Fraction submerged = ρ_object / ρ_fluid</div>
+                
+                <p>For example, since ice has a density of about 920 kg/m³ and water has a density of 1000 kg/m³, ice floats with 920/1000 = 92% of its volume underwater. This is why icebergs are so dangerous to ships—the vast majority of their mass is hidden beneath the surface.</p>
+                
+                <h2>Real-World Applications</h2>
+                
+                <h3>Ships and Boats</h3>
+                
+                <p>How do massive steel ships float when solid steel sinks? The key is average density. While steel itself is much denser than water (7870 kg/m³), ships are hollow. They displace an enormous volume of water relative to their weight, making their average density less than water.</p>
+                
+                <p>A ship will float as long as its total weight (including cargo) doesn't exceed the weight of water it can displace. This is why ships have load lines—markings that indicate the maximum safe loading for different water conditions.</p>
+                
+                <h3>Submarines</h3>
+                
+                <p>Submarines are masterpieces of buoyancy control. They have ballast tanks that can be filled with water to make the submarine denser (to dive) or filled with compressed air to make it less dense (to surface). By carefully controlling the amount of water in these tanks, submarines can hover at any depth.</p>
+                
+                <p>Modern submarines also use diving planes (like underwater wings) to control their depth while moving, similar to how airplanes use wings to control altitude.</p>
+                
+                <h3>Hot Air Balloons</h3>
+                
+                <p>Archimedes' Principle applies to gases too. Hot air is less dense than cold air, so a volume of hot air weighs less than an equal volume of cold air. When the buoyant force on the hot air inside a balloon exceeds the weight of the balloon and its payload, it rises.</p>
+                
+                <p>Pilots control altitude by heating the air (to rise) or allowing it to cool (to descend). The same principle allows helium balloons to float—helium is much less dense than air.</p>
+                
+                <h3>Hydrometers</h3>
+                
+                <p>A hydrometer is a simple device that floats in liquids to measure their density. It consists of a weighted bulb with a calibrated stem. The hydrometer sinks deeper in less dense liquids and floats higher in more dense liquids. The level where the liquid surface meets the stem indicates the liquid's density.</p>
+                
+                <p>Hydrometers are used to test battery acid concentration, measure alcohol content in brewing, and check antifreeze strength in car radiators.</p>
+                
+                <h3>Plimsoll Line</h3>
+                
+                <p>The Plimsoll line (or load line) is a marking on the hulls of ships indicating the maximum safe depth to which they can be loaded. Ships float lower when loaded and higher when empty. The line also accounts for different water densities—ships float lower in fresh water than in salt water because fresh water is less dense.</p>
+                
+                <h2>Fluid Density Variations</h2>
+                
+                <p>The density of fluids can vary with temperature, pressure, and dissolved substances. Understanding these variations is crucial for many applications.</p>
+                
+                <p><strong>Temperature effects:</strong> Most liquids expand when heated and contract when cooled, changing their density. Water is unusual—it reaches maximum density at 4°C. Ice is less dense than liquid water, which is why it floats. This property is crucial for aquatic life; lakes freeze from the top down, allowing life to continue below the ice.</p>
+                
+                <p><strong>Salinity effects:</strong> Dissolved salt makes water denser. Ocean water (1025 kg/m³) is denser than fresh water (1000 kg/m³). This is why it's easier to float in the ocean than in a swimming pool. The Dead Sea, with extremely high salt content, has a density of about 1240 kg/m³, allowing people to float effortlessly.</p>
+                
+                <p><strong>Pressure effects:</strong> Liquids are nearly incompressible, so pressure has little effect on their density. Gases, however, become denser at higher pressure. This is why compressed air tanks are heavy despite containing "only" air.</p>
+                
+                <h2>Apparent Weight in Fluids</h2>
+                
+                <p>When you lift an object underwater, it feels lighter than in air. This apparent weight is the actual weight minus the buoyant force:</p>
+                
+                <div class="formula">W_apparent = W_actual - F_buoyant</div>
+                
+                <p>This principle is used in physical therapy—exercises in water put less stress on joints while still providing resistance. It's also why salvage operations sometimes lift sunken objects using inflatable bags to increase buoyancy rather than directly lifting the weight.</p>
+                
+                <h2>Historical Impact</h2>
+                
+                <p>Archimedes' discovery had profound implications for human civilization. Understanding buoyancy enabled:</p>
+                
+                <ul>
+                    <li>Construction of larger, more seaworthy ships for trade and exploration</li>
+                    <li>Development of diving bells and submarines for underwater exploration</li>
+                    <li>Accurate measurement of material densities for quality control</li>
+                    <li>Understanding of how pressure varies with depth, leading to proper dam and ship design</li>
+                </ul>
+                
+                <p>The principle remains as relevant today as it was 2000 years ago, underlying modern naval architecture, aerospace engineering, and fluid dynamics.</p>
+                
+                <h2>Experiments You Can Try</h2>
+                
+                <p>Understanding buoyancy becomes much clearer through hands-on experiments. Try placing various objects in water: fresh eggs (should sink), salt-water eggs (may float), ice cubes, metal objects, and plastic containers. Observe which float and which sink, and try to predict the outcome based on density.</p>
+                
+                <p>You can even make a simple hydrometer using a drinking straw, a lump of clay, and some water samples with different salt concentrations. Mark how deep it floats in each liquid to create your own density scale.</p>
+            </article>
+        </div>
+        
+        <div class="experiment-panel" id="experimentPanel">
+            <div class="resize-handle" id="resizeHandle"></div>
+            <div class="experiment-content">
+                <div class="visualization-container">
+                    <div class="viz-title">Interactive Visualization</div>
+                    <div class="canvas-container">
+                        <div id="p5Container"></div>
+                    </div>
+                </div>
+                
+                <div class="controls-container">
+                    <div class="section-title">Experiment Controls</div>
+                    
+                    <div class="control-group">
+                        <label class="control-label">
+                            Object Density (kg/m³)
+                            <span class="control-value" id="rhoObjVal">2700</span>
+                        </label>
+                        <input type="range" id="rho_obj" min="200" max="8000" step="100" value="2700">
+                    </div>
+                    
+                    <div class="control-group">
+                        <label class="control-label">Liquid Type</label>
+                        <select id="rho_liq">
+                            <option value="900">Oil (900 kg/m³)</option>
+                            <option value="1000" selected>Fresh Water (1000 kg/m³)</option>
+                            <option value="1125">Salt Water (1125 kg/m³)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label class="control-label">
+                            Volume (m³ × 10⁻⁴)
+                            <span class="control-value" id="volumeVal">5.0</span>
+                        </label>
+                        <input type="range" id="volume" min="1.0" max="10" step="0.5" value="5.0">
+                    </div>
+
+                    <button class="run-btn" id="runBtn">Calculate Forces</button>
+
+                    <div class="status-message" id="status"></div>
+                </div>
+                
+                <div class="controls-container">
+                    <div class="section-title">Force Analysis</div>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Buoyant Force (upward)</div>
+                            <div class="stat-value" id="buoyantForce">- N</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Weight (downward)</div>
+                            <div class="stat-value" id="objectWeight">- N</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Net Force</div>
+                            <div class="stat-value" id="netForce">- N</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Behavior</div>
+                            <div class="stat-value" id="behavior">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Submerged Volume</div>
+                            <div class="stat-value" id="submerged">-</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="visualization-container" style="background: white;">
+                    <div class="section-title">Force Comparison</div>
+                    <div class="chart-container">
+                        <canvas id="forceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let buoyantForce = 0;
+        let objectWeight = 0;
+        let netForce = 0;
+        let targetY = 300;
+        let objectY = 300;
+        let isAnimating = false;
+        let bubbles = [];
+        let chart = null;
+        let submergedFraction = 0;
+
+        const toggle = document.getElementById('experimentToggle');
+        const panel = document.getElementById('experimentPanel');
+        const theoryPanel = document.getElementById('theoryPanel');
+        let customPanelWidth = null;
+        
+        toggle.addEventListener('click', () => {
+            const isOpen = panel.classList.contains('open');
+            
+            if (isOpen) {
+                const currentWidth = panel.offsetWidth;
+                customPanelWidth = currentWidth;
+                panel.classList.remove('open');
+                theoryPanel.classList.remove('experiment-open');
+                panel.style.width = '';
+                theoryPanel.style.marginRight = '';
+                toggle.textContent = 'Open Experiment';
+                toggle.classList.remove('active');
+            } else {
+                panel.classList.add('open');
+                theoryPanel.classList.add('experiment-open');
+                if (customPanelWidth) {
+                    panel.style.width = `${customPanelWidth}px`;
+                    theoryPanel.style.marginRight = `${customPanelWidth}px`;
+                }
+                toggle.textContent = 'Close Experiment';
+                toggle.classList.add('active');
+            }
+        });
+
+        const resizeHandle = document.getElementById('resizeHandle');
+        let isResizing = false;
+
+        resizeHandle.addEventListener('mousedown', (e) => {
+            isResizing = true;
+            document.body.style.cursor = 'ew-resize';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isResizing) return;
+            const newWidth = window.innerWidth - e.clientX;
+            const minWidth = window.innerWidth * 0.2667;
+            const maxWidth = window.innerWidth * 0.5;
+            if (newWidth >= minWidth && newWidth <= maxWidth) {
+                panel.style.width = `${newWidth}px`;
+                customPanelWidth = newWidth;
+                if (panel.classList.contains('open')) {
+                    theoryPanel.style.marginRight = `${newWidth}px`;
+                }
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            isResizing = false;
+            document.body.style.cursor = 'default';
+        });
+
+        document.getElementById('rho_obj').addEventListener('input', (e) => {
+            document.getElementById('rhoObjVal').textContent = e.target.value;
+        });
+        document.getElementById('volume').addEventListener('input', (e) => {
+            document.getElementById('volumeVal').textContent = e.target.value;
+        });
+
+        class Bubble {
+            constructor(p, x, y) {
+                this.p = p;
+                this.x = x + p.random(-15, 15);
+                this.y = y;
+                this.size = p.random(4, 10);
+                this.speed = p.random(1, 2.5);
+                this.wobble = p.random(0, p.TWO_PI);
+            }
+
+            update() {
+                this.y -= this.speed;
+                this.x += this.p.sin(this.wobble) * 0.5;
+                this.wobble += 0.1;
+            }
+
+            display() {
+                this.p.noFill();
+                this.p.stroke(255, 255, 255, 180);
+                this.p.strokeWeight(2);
+                this.p.circle(this.x, this.y, this.size);
+            }
+
+            isDead() {
+                return this.y < 100;
+            }
+        }
+
+        async function fetchPrediction() {
+            const rho_obj = parseFloat(document.getElementById('rho_obj').value);
+            const rho_liq = parseFloat(document.getElementById('rho_liq').value);
+            const volume = parseFloat(document.getElementById('volume').value) * 0.0001;
+
+            showStatus('info', 'Calculating forces using ML model...');
+
+            try {
+                const response = await fetch('http://localhost:8000/infer/class8_archimedes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        inputs: { X: [rho_obj, rho_liq, volume] }
+                    })
+                });
+
+                if (!response.ok) throw new Error('API request failed');
+
+                const data = await response.json();
+                buoyantForce = data.values[0];
+
+                const g = 9.81;
+                objectWeight = rho_obj * volume * g;
+                netForce = buoyantForce - objectWeight;
+
+                document.getElementById('buoyantForce').textContent = buoyantForce.toFixed(4) + ' N';
+                document.getElementById('objectWeight').textContent = objectWeight.toFixed(4) + ' N';
+                document.getElementById('netForce').textContent = netForce.toFixed(4) + ' N';
+
+                // Calculate submersion based on density ratio
+                let behavior = '';
+                if (rho_obj < rho_liq) {
+                    // Floats - calculate fraction submerged
+                    submergedFraction = rho_obj / rho_liq;
+                    behavior = 'FLOATS';
+                    showStatus('success', 'Object floats: Buoyant force exceeds weight.');
+                } else if (rho_obj > rho_liq) {
+                    // Sinks completely
+                    submergedFraction = 1.0;
+                    behavior = 'SINKS';
+                    showStatus('success', 'Object sinks: Weight exceeds buoyant force.');
+                } else {
+                    // Neutral buoyancy
+                    submergedFraction = 1.0;
+                    behavior = 'NEUTRAL';
+                    showStatus('success', 'Neutral buoyancy: Forces are balanced.');
+                }
+
+                document.getElementById('behavior').textContent = behavior;
+                document.getElementById('submerged').textContent = (submergedFraction * 100).toFixed(1) + '%';
+                isAnimating = true;
+                updateChart(buoyantForce, objectWeight, Math.abs(netForce));
+
+            } catch (err) {
+                showStatus('error', 'Error: ' + err.message + '. Check if API server is running.');
+            }
+        }
+
+        function showStatus(type, message) {
+            const status = document.getElementById('status');
+            status.className = `status-message show ${type}`;
+            status.textContent = message;
+        }
+
+        function updateChart(fb, fw, fn) {
+            if (chart) chart.destroy();
+
+            const ctx = document.getElementById('forceChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Buoyant Force', 'Weight', 'Net Force'],
+                    datasets: [{
+                        label: 'Force (N)',
+                        data: [fb, fw, fn],
+                        backgroundColor: [
+                            'rgba(0, 180, 216, 0.7)',
+                            'rgba(255, 87, 51, 0.7)',
+                            'rgba(46, 213, 115, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(0, 180, 216, 1)',
+                            'rgba(255, 87, 51, 1)',
+                            'rgba(46, 213, 115, 1)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Force (N)' },
+                            grid: { color: '#f0f0f0' }
+                        },
+                        x: {
+                            grid: { color: '#f0f0f0' }
+                        }
+                    }
+                }
+            });
+        }
+
+        const sketch = (p) => {
+            let objectSize = 60;
+            const waterSurface = 140;
+            const waterBottom = 480;
+
+            p.setup = () => {
+                const container = document.getElementById('p5Container');
+                const w = container.offsetWidth;
+                p.createCanvas(w, 520).parent('p5Container');
+            };
+
+            p.windowResized = () => {
+                const container = document.getElementById('p5Container');
+                const w = container.offsetWidth;
+                p.resizeCanvas(w, 520);
+            };
+
+            p.draw = () => {
+                // Sky gradient
+                for (let y = 0; y < waterSurface; y++) {
+                    const inter = p.map(y, 0, waterSurface, 0, 1);
+                    const c = p.lerpColor(p.color(180, 220, 255), p.color(220, 240, 255), inter);
+                    p.stroke(c);
+                    p.line(0, y, p.width, y);
+                }
+
+                // Water gradient
+                for (let y = waterSurface; y < p.height; y++) {
+                    const inter = p.map(y, waterSurface, p.height, 0, 1);
+                    const c = p.lerpColor(p.color(100, 180, 220), p.color(20, 80, 140), inter);
+                    p.stroke(c);
+                    p.line(0, y, p.width, y);
+                }
+
+                // Water surface waves
+                p.stroke(70, 150, 200);
+                p.strokeWeight(3);
+                p.noFill();
+                p.beginShape();
+                for (let x = 0; x < p.width; x += 10) {
+                    const wave = p.sin(p.frameCount * 0.02 + x * 0.05) * 3;
+                    p.vertex(x, waterSurface + wave);
+                }
+                p.endShape();
+
+                const rho_obj = parseFloat(document.getElementById('rho_obj').value);
+                const rho_liq = parseFloat(document.getElementById('rho_liq').value);
+                const centerX = p.width / 2;
+
+                // Calculate target position based on behavior
+                if (isAnimating) {
+                    if (rho_obj < rho_liq) {
+                        // Floating - position based on submerged fraction
+                        targetY = waterSurface - objectSize * (1 - submergedFraction);
+                    } else if (rho_obj > rho_liq) {
+                        // Sinking - on the bottom
+                        targetY = waterBottom - objectSize;
+                    } else {
+                        // Neutral - middle of water
+                        targetY = (waterSurface + waterBottom) / 2 - objectSize / 2;
+                    }
+
+                    const diff = targetY - objectY;
+                    if (Math.abs(diff) > 0.5) {
+                        objectY += diff * 0.05;
+                    } else {
+                        objectY = targetY;
+                        if (Math.abs(diff) < 1) {
+                            isAnimating = false;
+                        }
+                    }
+                }
+
+                // Determine object color
+                let objColor;
+                if (rho_obj < rho_liq) {
+                    objColor = p.color(46, 213, 115); // Green for floating
+                } else if (rho_obj > rho_liq) {
+                    objColor = p.color(255, 87, 51); // Red for sinking
+                } else {
+                    objColor = p.color(255, 234, 0); // Yellow for neutral
+                }
+
+                // Draw object with shadow/highlight for 3D effect
+                p.noStroke();
+                p.fill(0, 0, 0, 30);
+                p.rect(centerX - objectSize/2 + 4, objectY + 4, objectSize, objectSize, 6);
+
+                p.fill(objColor);
+                p.stroke(50);
+                p.strokeWeight(2);
+                p.rect(centerX - objectSize/2, objectY, objectSize, objectSize, 6);
+
+                // Highlight for 3D effect
+                p.noStroke();
+                p.fill(255, 255, 255, 80);
+                p.rect(centerX - objectSize/2 + 5, objectY + 5, objectSize * 0.4, objectSize * 0.4, 3);
+
+                // Calculate how much is submerged for visual
+                const objectBottom = objectY + objectSize;
+                const isSubmerged = objectBottom > waterSurface;
+
+                // Spawn bubbles if object is underwater and sinking
+                if (isSubmerged && objectY > waterSurface && p.frameCount % 12 === 0 && rho_obj > rho_liq) {
+                    bubbles.push(new Bubble(p, centerX, objectY + objectSize/2));
+                }
+
+                // Update and display bubbles
+                for (let i = bubbles.length - 1; i >= 0; i--) {
+                    bubbles[i].update();
+                    bubbles[i].display();
+                    if (bubbles[i].isDead()) {
+                        bubbles.splice(i, 1);
+                    }
+                }
+
+                // Draw force arrows if calculated
+                if (buoyantForce > 0 && isSubmerged) {
+                    const maxForce = Math.max(buoyantForce, objectWeight);
+                    const scaleFactor = Math.min(100 / (maxForce || 1), 60);
+                    
+                    const buoyLen = buoyantForce * scaleFactor;
+                    const weightLen = objectWeight * scaleFactor;
+                    
+                    const arrowY = objectY + objectSize/2;
+
+                    // Buoyant force arrow (upward) - bright cyan
+                    p.stroke(0, 180, 216);
+                    p.strokeWeight(4);
+                    p.fill(0, 180, 216);
+                    p.line(centerX + 35, arrowY, centerX + 35, arrowY - buoyLen);
+                    p.triangle(
+                        centerX + 35, arrowY - buoyLen - 12,
+                        centerX + 30, arrowY - buoyLen,
+                        centerX + 40, arrowY - buoyLen
+                    );
+                    
+                    // Label
+                    p.noStroke();
+                    p.fill(0, 180, 216);
+                    p.textSize(11);
+                    p.textAlign(p.LEFT);
+                    p.text('Fb', centerX + 45, arrowY - buoyLen/2);
+
+                    // Weight arrow (downward) - bright orange-red
+                    p.stroke(255, 87, 51);
+                    p.strokeWeight(4);
+                    p.fill(255, 87, 51);
+                    p.line(centerX - 35, arrowY, centerX - 35, arrowY + weightLen);
+                    p.triangle(
+                        centerX - 35, arrowY + weightLen + 12,
+                        centerX - 40, arrowY + weightLen,
+                        centerX - 30, arrowY + weightLen
+                    );
+                    
+                    // Label
+                    p.noStroke();
+                    p.fill(255, 87, 51);
+                    p.textSize(11);
+                    p.textAlign(p.RIGHT);
+                    p.text('W', centerX - 45, arrowY + weightLen/2);
+                }
+
+                // Container walls
+                p.stroke(120);
+                p.strokeWeight(4);
+                p.noFill();
+                p.line(50, waterSurface, 50, waterBottom);
+                p.line(p.width - 50, waterSurface, p.width - 50, waterBottom);
+                p.line(50, waterBottom, p.width - 50, waterBottom);
+
+                // Labels
+                p.fill(60);
+                p.noStroke();
+                p.textAlign(p.CENTER);
+                p.textSize(16);
+                p.text('Buoyancy Demonstration', p.width/2, 25);
+                
+                p.textSize(12);
+                const liquidName = document.getElementById('rho_liq').selectedOptions[0].text;
+                p.text('Liquid: ' + liquidName, p.width/2, 50);
+                p.text('Object Density: ' + rho_obj + ' kg/m³', p.width/2, 70);
+
+                // Status text at bottom
+                p.fill(255);
+                p.textSize(13);
+                p.textAlign(p.CENTER);
+                if (objectY < waterSurface - objectSize * 0.5) {
+                    p.text('Object floating above water surface', p.width/2, p.height - 15);
+                } else if (objectY < waterSurface && objectY + objectSize > waterSurface) {
+                    const subPct = ((objectY + objectSize - waterSurface) / objectSize * 100).toFixed(0);
+                    p.text(`Object floating: ${subPct}% submerged`, p.width/2, p.height - 15);
+                } else if (objectY >= waterBottom - objectSize - 5) {
+                    p.text('Object has sunk to the bottom', p.width/2, p.height - 15);
+                } else if (!isAnimating && objectY > waterSurface && objectY < waterBottom - objectSize - 10) {
+                    p.text('Object suspended (neutral buoyancy)', p.width/2, p.height - 15);
+                }
+
+                // Depth markers
+                p.fill(100);
+                p.textSize(10);
+                p.textAlign(p.RIGHT);
+                p.text('Surface', 45, waterSurface + 5);
+                p.text('Bottom', 45, waterBottom - 5);
+            };
+        };
+
+        new p5(sketch);
+        document.getElementById('runBtn').addEventListener('click', fetchPrediction);
+    </script>
+</body>
+</html>

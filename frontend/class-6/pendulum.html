@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Pendulum - AI Labs</title>
+    <link rel="stylesheet" href="/prose.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            overflow-x: hidden;
+        }
+        .top-nav {
+            background: white;
+            padding: 15px 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .nav-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+        }
+        .back-link {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        
+        /* Experiment Toggle Button */
+        .experiment-toggle {
+            position: fixed;
+            top: 80px;
+            right: 30px;
+            z-index: 99;
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+            transition: all 0.3s;
+        }
+        .experiment-toggle:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+        }
+        .experiment-toggle.active {
+            background: #dc3545;
+        }
+        
+        /* Main Content Area */
+        .content-wrapper {
+            display: flex;
+            min-height: calc(100vh - 60px);
+            position: relative;
+        }
+        
+        /* Theory Content */
+        .theory-panel {
+            flex: 1;
+            background: white;
+            overflow-y: auto;
+            transition: margin-right 0.3s ease;
+        }
+        .theory-panel.experiment-open {
+            margin-right: 33.33%;
+        }
+        
+        /* Experiment Panel */
+        .experiment-panel {
+            position: fixed;
+            right: -40%;
+            top: 60px;
+            width: 33.33%;
+            min-width: 26.67%;
+            max-width: 50%;
+            height: calc(100vh - 60px);
+            background: white;
+            box-shadow: -4px 0 12px rgba(0,0,0,0.1);
+            transition: right 0.3s ease;
+            z-index: 90;
+            display: flex;
+            flex-direction: column;
+            resize: horizontal;
+            overflow: auto;
+        }
+        .experiment-panel.open {
+            right: 0;
+        }
+        
+        /* Resize Handle */
+        .resize-handle {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: #e0e0e0;
+            cursor: ew-resize;
+            transition: background 0.2s;
+        }
+        .resize-handle:hover {
+            background: #667eea;
+        }
+        
+        .experiment-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        
+        .visualization-container {
+            background: #fafafa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .viz-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .canvas-container {
+            background: white;
+            border-radius: 4px;
+            padding: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        
+        .controls-container {
+            background: #fafafa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        
+        .control-group {
+            margin-bottom: 20px;
+        }
+        .control-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 8px;
+        }
+        .control-value {
+            float: right;
+            color: #667eea;
+            font-weight: 600;
+        }
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            outline: none;
+            border-radius: 3px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            width: 16px;
+            height: 16px;
+            background: #667eea;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        button.run-btn {
+            width: 100%;
+            padding: 12px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        button.run-btn:hover {
+            background: #5568d3;
+        }
+        button.secondary {
+            width: 100%;
+            padding: 12px;
+            background: #f0f0f0;
+            color: #333;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        button.secondary:hover {
+            background: #e0e0e0;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 15px;
+        }
+        .stat-box {
+            background: white;
+            padding: 12px;
+            border-radius: 4px;
+            border-left: 3px solid #667eea;
+        }
+        .stat-label {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 4px;
+        }
+        .stat-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 4px;
+            padding: 15px;
+            height: 250px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-top: 15px;
+        }
+        
+        .status-message {
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 12px;
+            font-size: 12px;
+            display: none;
+        }
+        .status-message.show { display: block; }
+        .status-message.info { background: #e3f2fd; color: #1565c0; }
+        .status-message.success { background: #e8f5e9; color: #2e7d32; }
+        .status-message.error { background: #ffebee; color: #c62828; }
+        
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .experiment-toggle {
+                top: 70px;
+                right: 15px;
+                padding: 10px 20px;
+                font-size: 13px;
+            }
+            
+            .experiment-panel {
+                width: 90%;
+                max-width: 90%;
+                right: -100%;
+            }
+            
+            .theory-panel.experiment-open {
+                margin-right: 0;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="top-nav">
+        <div class="nav-title">Simple Pendulum Motion - Class 6 Physics</div>
+        <a href="/" class="back-link">Back to Home</a>
+    </div>
+    
+    <button class="experiment-toggle" id="experimentToggle">
+        Open Experiment
+    </button>
+    
+    <div class="content-wrapper">
+        <div class="theory-panel" id="theoryPanel">
+            <article class="prose">
+                <h1>Simple Pendulum Motion</h1>
+                
+                <p>The simple pendulum is one of the most elegant demonstrations of periodic motion in physics. Its predictable, rhythmic oscillations have fascinated scientists and engineers for centuries, leading to applications ranging from timekeeping to earthquake detection.</p>
+                
+                <h2>What is a Simple Pendulum?</h2>
+                
+                <p>A simple pendulum consists of a small, heavy bob (mass) suspended by a light, inextensible string from a fixed support. When the bob is displaced from its equilibrium position and released, it oscillates back and forth about the mean position, executing what we call periodic motion.</p>
+                
+                <p>The beauty of the simple pendulum lies in its simplicity and the fact that its motion can be described by relatively simple mathematical equations for small angles of displacement.</p>
+                
+                <h2>Time Period and Frequency</h2>
+                
+                <p>The <strong>time period (T)</strong> is defined as the time taken by the pendulum to complete one full oscillation, moving from one extreme position to the other and back again. For small angles (typically less than 15 degrees), the time period depends only on two factors:</p>
+                
+                <ul>
+                    <li>The length of the pendulum (L)</li>
+                    <li>The acceleration due to gravity (g)</li>
+                </ul>
+                
+                <p>The relationship is given by the elegant formula:</p>
+                
+                <div class="formula">T = 2π√(L/g)</div>
+                
+                <p>Where L is measured in meters and g = 9.81 m/s² at Earth's surface. This formula reveals several important properties of pendulum motion.</p>
+                
+                <h3>Key Observations from the Formula</h3>
+                
+                <p><strong>Independence from Mass:</strong> Notice that the mass of the bob does not appear in the formula. This means that whether you use a light wooden bob or a heavy metal bob, as long as the length remains the same, the time period will be identical. This surprising result was first observed by Galileo.</p>
+                
+                <p><strong>Length Dependence:</strong> The time period increases with the square root of length. This means that to double the time period, you need to make the pendulum four times longer. A longer pendulum swings more slowly.</p>
+                
+                <p><strong>Amplitude Independence:</strong> For small angles, the time period is independent of the amplitude (how far you pull it back). Whether you displace it by 2 degrees or 10 degrees, it takes the same time to complete one oscillation. This property is called isochronism and was crucial for early pendulum clocks.</p>
+                
+                <h2>Understanding Damping</h2>
+                
+                <p>In an ideal world, a pendulum once set in motion would continue swinging forever. However, in reality, all pendulums eventually come to rest. This is due to <strong>damping</strong> - the gradual loss of energy from the system.</p>
+                
+                <h3>Sources of Damping</h3>
+                
+                <p>Energy is lost through several mechanisms:</p>
+                
+                <ul>
+                    <li><strong>Air Resistance:</strong> As the bob moves through air, it experiences drag force that opposes its motion</li>
+                    <li><strong>Friction at the Support:</strong> Even with the best bearings, there is some friction where the string attaches to the support</li>
+                    <li><strong>Internal Friction:</strong> The string itself flexes and experiences internal friction as the pendulum swings</li>
+                </ul>
+                
+                <h3>Effects of Damping</h3>
+                
+                <p>The damping coefficient determines how quickly energy is dissipated from the system. A higher damping coefficient means faster energy loss and quicker decay of oscillations.</p>
+                
+                <p><strong>Light Damping:</strong> The pendulum continues to swing for many cycles, with the amplitude decreasing slowly. Each swing is slightly smaller than the previous one, creating a gradually diminishing envelope of motion.</p>
+                
+                <p><strong>Heavy Damping:</strong> The oscillations die out quickly, and the pendulum may come to rest after just a few swings. In extreme cases of overdamping, the pendulum may not even complete one full oscillation.</p>
+                
+                <h2>Energy in Pendulum Motion</h2>
+                
+                <p>A swinging pendulum constantly converts energy between two forms: potential energy and kinetic energy.</p>
+                
+                <p>At the extreme positions (highest points), the pendulum bob is momentarily at rest. Here, all the energy is stored as gravitational potential energy. As the bob swings down toward the equilibrium position, potential energy converts to kinetic energy. At the lowest point, the bob moves fastest and all energy is kinetic.</p>
+                
+                <p>In the absence of damping, the total mechanical energy (potential + kinetic) remains constant. However, with damping, energy is continuously dissipated, and the total mechanical energy decreases over time.</p>
+                
+                <h2>Historical Significance</h2>
+                
+                <p>The pendulum has played a crucial role in the history of science and technology. Galileo Galilei first studied pendulum motion systematically in the early 1600s. Legend has it that he observed a swinging chandelier in the Cathedral of Pisa and timed its oscillations using his pulse.</p>
+                
+                <p>In 1656, Christiaan Huygens invented the pendulum clock, which remained the most accurate timekeeping device for nearly 300 years. The precision of pendulum clocks enabled accurate navigation at sea and advances in astronomy.</p>
+                
+                <h2>Real-World Applications</h2>
+                
+                <p>Beyond their historical importance, pendulums continue to find applications in modern technology:</p>
+                
+                <p><strong>Seismometers:</strong> Earthquake detection instruments use pendulums to measure ground motion. When the earth shakes, the suspended mass tends to remain stationary due to inertia, while the support moves with the ground.</p>
+                
+                <p><strong>Metronomes:</strong> Musicians use pendulum-based metronomes to maintain steady tempo. The adjustable weight allows the period to be changed to match different rhythms.</p>
+                
+                <p><strong>Measuring Gravity:</strong> By accurately measuring the period of a pendulum and knowing its length, scientists can determine the local value of g. This varies slightly at different locations on Earth due to altitude and geological structure.</p>
+                
+                <p><strong>Playground Swings:</strong> The humble swing is essentially a pendulum. Children instinctively learn to pump their legs at the natural frequency of the swing to build up amplitude.</p>
+                
+                <h2>Limitations and Approximations</h2>
+                
+                <p>The simple formula T = 2π√(L/g) is only accurate for small angles. For larger amplitudes, the motion becomes more complex and the period actually depends slightly on the amplitude. The small angle approximation typically works well for angles less than about 15 degrees.</p>
+                
+                <p>For larger angles, more sophisticated mathematical techniques involving elliptic integrals are required to calculate the exact period. However, for most practical purposes and educational demonstrations, the small angle approximation is entirely adequate.</p>
+                
+                <h2>Experiments You Can Try</h2>
+                
+                <p>Studying pendulum motion provides excellent opportunities for hands-on learning. Try constructing simple pendulums of different lengths using string and weights. Measure the time for 10 complete oscillations to determine the period accurately. Verify that the period is independent of mass by using bobs of different weights but the same length.</p>
+                
+                <p>You can also investigate how the period changes with length. Does it follow the square root relationship predicted by theory? Such experiments help develop important scientific skills in measurement, data analysis, and hypothesis testing.</p>
+            </article>
+        </div>
+        
+        <div class="experiment-panel" id="experimentPanel">
+            <div class="resize-handle" id="resizeHandle"></div>
+            <div class="experiment-content">
+                <div class="visualization-container">
+                    <div class="viz-title">Interactive Visualization</div>
+                    <div class="canvas-container">
+                        <div id="p5Container"></div>
+                    </div>
+                </div>
+                
+                <div class="controls-container">
+                    <div class="section-title">Experiment Controls</div>
+                    
+                    <div class="control-group">
+                        <label class="control-label">
+                            Pendulum Length (cm)
+                            <span class="control-value" id="lengthVal">50</span>
+                        </label>
+                        <input type="range" id="length" min="20" max="100" step="5" value="50">
+                    </div>
+                    
+                    <div class="control-group">
+                        <label class="control-label">
+                            Initial Angle (degrees)
+                            <span class="control-value" id="theta0Val">5</span>
+                        </label>
+                        <input type="range" id="theta0" min="1" max="10" step="1" value="5">
+                    </div>
+                    
+                    <div class="control-group">
+                        <label class="control-label">
+                            Damping Coefficient
+                            <span class="control-value" id="dampingVal">0.020</span>
+                        </label>
+                        <input type="range" id="damping" min="0" max="0.05" step="0.005" value="0.02">
+                    </div>
+
+                    <button class="run-btn" id="runBtn">Run Experiment</button>
+                    <button class="secondary" id="resetBtn">Reset</button>
+
+                    <div class="status-message" id="status"></div>
+                </div>
+                
+                <div class="controls-container">
+                    <div class="section-title">Measured Values</div>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Period (T)</div>
+                            <div class="stat-value" id="period">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Current Angle</div>
+                            <div class="stat-value" id="currentAngle">0°</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Oscillations</div>
+                            <div class="stat-value" id="oscillations">0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Elapsed Time</div>
+                            <div class="stat-value" id="elapsedTime">0 s</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="visualization-container">
+                    <div class="viz-title">Angle vs Time Graph</div>
+                    <div class="chart-container">
+                        <canvas id="angleChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let predictionData = null;
+        let currentFrame = 0;
+        let isAnimating = false;
+        let elapsedTime = 0;
+        let oscillationCount = 0;
+        let lastAngle = 0;
+        let crossedZero = false;
+        let chart = null;
+        let startTime = 0;
+
+        // Panel toggle functionality
+        const toggle = document.getElementById('experimentToggle');
+        const panel = document.getElementById('experimentPanel');
+        const theoryPanel = document.getElementById('theoryPanel');
+        
+        // Store the custom width
+        let customPanelWidth = null;
+        
+        toggle.addEventListener('click', () => {
+            const isOpen = panel.classList.contains('open');
+            
+            if (isOpen) {
+                // Closing - save current width and remove inline styles
+                const currentWidth = panel.offsetWidth;
+                customPanelWidth = currentWidth;
+                
+                panel.classList.remove('open');
+                theoryPanel.classList.remove('experiment-open');
+                
+                // Remove inline styles to return to CSS defaults
+                panel.style.width = '';
+                theoryPanel.style.marginRight = '';
+                
+                toggle.textContent = 'Open Experiment';
+                toggle.classList.remove('active');
+            } else {
+                // Opening - restore saved width if exists
+                panel.classList.add('open');
+                theoryPanel.classList.add('experiment-open');
+                
+                if (customPanelWidth) {
+                    panel.style.width = `${customPanelWidth}px`;
+                    theoryPanel.style.marginRight = `${customPanelWidth}px`;
+                }
+                
+                toggle.textContent = 'Close Experiment';
+                toggle.classList.add('active');
+            }
+        });
+
+        // Resize functionality
+        const resizeHandle = document.getElementById('resizeHandle');
+        let isResizing = false;
+
+        resizeHandle.addEventListener('mousedown', (e) => {
+            isResizing = true;
+            document.body.style.cursor = 'ew-resize';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isResizing) return;
+            
+            const newWidth = window.innerWidth - e.clientX;
+            const minWidth = window.innerWidth * 0.2667;
+            const maxWidth = window.innerWidth * 0.5;
+            
+            if (newWidth >= minWidth && newWidth <= maxWidth) {
+                panel.style.width = `${newWidth}px`;
+                customPanelWidth = newWidth;
+                if (panel.classList.contains('open')) {
+                    theoryPanel.style.marginRight = `${newWidth}px`;
+                }
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            isResizing = false;
+            document.body.style.cursor = 'default';
+        });
+
+        // Control updates
+        document.getElementById('length').addEventListener('input', (e) => {
+            document.getElementById('lengthVal').textContent = e.target.value;
+        });
+        document.getElementById('theta0').addEventListener('input', (e) => {
+            document.getElementById('theta0Val').textContent = e.target.value;
+        });
+        document.getElementById('damping').addEventListener('input', (e) => {
+            document.getElementById('dampingVal').textContent = parseFloat(e.target.value).toFixed(3);
+        });
+
+        async function fetchPrediction() {
+            const length = parseFloat(document.getElementById('length').value);
+            const theta0 = parseFloat(document.getElementById('theta0').value);
+            const damping = parseFloat(document.getElementById('damping').value);
+
+            showStatus('info', 'Fetching predictions from ML model...');
+
+            try {
+                const response = await fetch('http://localhost:8000/infer/class6_pendulum', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        inputs: { X: [length, theta0, damping] }
+                    })
+                });
+
+                if (!response.ok) throw new Error('API request failed');
+
+                const data = await response.json();
+                predictionData = data.values;
+                currentFrame = 0;
+                elapsedTime = 0;
+                oscillationCount = 0;
+                lastAngle = predictionData[0];
+                crossedZero = false;
+                isAnimating = true;
+                startTime = Date.now();
+
+                const g = 9.81;
+                const T0 = 2 * Math.PI * Math.sqrt((length/100) / g);
+                document.getElementById('period').textContent = T0.toFixed(3) + ' s';
+
+                updateChart();
+                showStatus('success', 'Experiment started. Observe the motion and damping effect.');
+
+            } catch (err) {
+                showStatus('error', 'Error: ' + err.message + '. Check if API server is running.');
+                predictionData = null;
+            }
+        }
+
+        function showStatus(type, message) {
+            const status = document.getElementById('status');
+            status.className = `status-message show ${type}`;
+            status.textContent = message;
+        }
+
+        function updateChart() {
+            const timeSteps = predictionData.map((_, i) => (i / predictionData.length * 10).toFixed(2));
+            
+            if (chart) chart.destroy();
+
+            const ctx = document.getElementById('angleChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: timeSteps,
+                    datasets: [{
+                        label: 'Angle (degrees)',
+                        data: predictionData,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.4,
+                        fill: true,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: true,
+                            text: 'Angular Displacement vs Time',
+                            font: { size: 14 }
+                        }
+                    },
+                    scales: {
+                        x: { 
+                            title: { display: true, text: 'Time (seconds)' },
+                            grid: { color: '#f0f0f0' }
+                        },
+                        y: { 
+                            title: { display: true, text: 'Angle (degrees)' },
+                            grid: { color: '#f0f0f0' }
+                        }
+                    }
+                }
+            });
+        }
+
+        const sketch = (p) => {
+            let angle = 0;
+            let length = 200;
+            let trail = [];
+            let currentAngle = 0;
+            let targetAngle = 0;
+
+            p.setup = () => {
+                const container = document.getElementById('p5Container');
+                const w = container.offsetWidth;
+                p.createCanvas(w, 400).parent('p5Container');
+            };
+
+            p.windowResized = () => {
+                const container = document.getElementById('p5Container');
+                const w = container.offsetWidth;
+                p.resizeCanvas(w, 400);
+            };
+
+            p.draw = () => {
+                p.background(250);
+                
+                const originX = p.width / 2;
+                const originY = 80;
+
+                if (isAnimating && predictionData && predictionData.length > 0) {
+                    // Real-time tracking
+                    const now = Date.now();
+                    const realElapsed = (now - startTime) / 1000; // seconds
+                    elapsedTime = realElapsed;
+                    
+                    // Map real time to frame
+                    const cycleTime = 10; // 10 seconds per cycle
+                    const normalizedTime = (realElapsed % cycleTime) / cycleTime;
+                    const frameIndex = Math.floor(normalizedTime * predictionData.length);
+                    currentFrame = frameIndex;
+                    
+                    targetAngle = predictionData[currentFrame];
+                    currentAngle = p.lerp(currentAngle, targetAngle, 0.3);
+                    angle = p.radians(currentAngle);
+                    
+                    document.getElementById('currentAngle').textContent = currentAngle.toFixed(2) + '°';
+                    document.getElementById('elapsedTime').textContent = elapsedTime.toFixed(2) + ' s';
+                    
+                    if (lastAngle * currentAngle < 0) {
+                        if (crossedZero) {
+                            oscillationCount++;
+                            document.getElementById('oscillations').textContent = oscillationCount;
+                        }
+                        crossedZero = true;
+                    }
+                    lastAngle = currentAngle;
+                } else if (!isAnimating && predictionData) {
+                    angle = 0;
+                    currentAngle = 0;
+                }
+
+                const inputLength = parseFloat(document.getElementById('length').value);
+                length = p.map(inputLength, 20, 100, 120, 250);
+
+                const bobX = originX + length * p.sin(angle);
+                const bobY = originY + length * p.cos(angle);
+
+                const progress = predictionData && predictionData.length > 0 ? (currentFrame / predictionData.length) : 0;
+
+                if (isAnimating) {
+                    trail.push({x: bobX, y: bobY, alpha: 255, progress: progress});
+                    if (trail.length > 40) trail.shift();
+                } else {
+                    trail = [];
+                }
+
+                for (let i = 0; i < trail.length; i++) {
+                    const t = trail[i];
+                    t.alpha -= 6;
+                    const trailProgress = t.progress;
+                    const r = p.lerp(102, 200, trailProgress);
+                    const g = p.lerp(126, 200, trailProgress);
+                    const b = p.lerp(234, 240, trailProgress);
+                    p.fill(r, g, b, t.alpha);
+                    p.noStroke();
+                    p.circle(t.x, t.y, 4);
+                }
+
+                p.stroke(200);
+                p.strokeWeight(1);
+                p.line(originX - 200, originY, originX + 200, originY);
+                p.line(originX, 0, originX, originY);
+
+                p.stroke(80);
+                p.strokeWeight(2);
+                p.line(originX, originY, bobX, bobY);
+
+                p.fill(60);
+                p.noStroke();
+                p.rect(originX - 25, originY - 8, 50, 8);
+                p.circle(originX, originY, 8);
+
+                const bobProgress = predictionData && predictionData.length > 0 ? (currentFrame / predictionData.length) : 0;
+                const bobR = p.lerp(102, 240, bobProgress);
+                const bobG = p.lerp(126, 240, bobProgress);
+                const bobB = p.lerp(234, 250, bobProgress);
+                
+                p.fill(bobR, bobG, bobB);
+                p.stroke(80);
+                p.strokeWeight(2);
+                p.circle(bobX, bobY, 28);
+
+                p.fill(100);
+                p.noStroke();
+                p.textSize(11);
+                p.textAlign(p.CENTER);
+                p.text('Length: ' + inputLength + ' cm', originX, p.height - 20);
+            };
+        };
+
+        new p5(sketch);
+
+        document.getElementById('runBtn').addEventListener('click', fetchPrediction);
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            isAnimating = false;
+            currentFrame = 0;
+            predictionData = null;
+            elapsedTime = 0;
+            oscillationCount = 0;
+            document.getElementById('currentAngle').textContent = '0°';
+            document.getElementById('elapsedTime').textContent = '0 s';
+            document.getElementById('oscillations').textContent = '0';
+            document.getElementById('status').classList.remove('show');
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Combustion Flame Analysis - AI Labs</title>
+    <link rel="stylesheet" href="/prose.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            overflow-x: hidden;
+        }
+        .top-nav {
+            background: white;
+            padding: 15px 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .nav-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+        }
+        .back-link {
+            color: #ff6b35;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        
+        .experiment-toggle {
+            position: fixed;
+            top: 80px;
+            right: 30px;
+            z-index: 99;
+            background: #ff6b35;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(255, 107, 53, 0.3);
+            transition: all 0.3s;
+        }
+        .experiment-toggle:hover {
+            background: #e55a2b;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(255, 107, 53, 0.4);
+        }
+        .experiment-toggle.active {
+            background: #dc3545;
+        }
+        
+        .content-wrapper {
+            display: flex;
+            min-height: calc(100vh - 60px);
+            position: relative;
+        }
+        
+        .theory-panel {
+            flex: 1;
+            background: white;
+            overflow-y: auto;
+            transition: margin-right 0.3s ease;
+        }
+        .theory-panel.experiment-open {
+            margin-right: 33.33%;
+        }
+        
+        .experiment-panel {
+            position: fixed;
+            right: -40%;
+            top: 60px;
+            width: 33.33%;
+            min-width: 26.67%;
+            max-width: 50%;
+            height: calc(100vh - 60px);
+            background: white;
+            box-shadow: -4px 0 12px rgba(0,0,0,0.1);
+            transition: right 0.3s ease;
+            z-index: 90;
+            display: flex;
+            flex-direction: column;
+            resize: horizontal;
+            overflow: auto;
+        }
+        .experiment-panel.open {
+            right: 0;
+        }
+        
+        .resize-handle {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: #e0e0e0;
+            cursor: ew-resize;
+            transition: background 0.2s;
+        }
+        .resize-handle:hover {
+            background: #ff6b35;
+        }
+        
+        .experiment-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        
+        .visualization-container {
+            background: #1a1a1a;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .viz-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 15px;
+        }
+        
+        .canvas-container {
+            background: #0a0a0a;
+            border-radius: 4px;
+            padding: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .controls-container {
+            background: #fafafa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #ff6b35;
+        }
+        
+        .control-group {
+            margin-bottom: 20px;
+        }
+        .control-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 8px;
+        }
+        .control-value {
+            float: right;
+            color: #ff6b35;
+            font-weight: 600;
+        }
+        select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 4px;
+            font-size: 13px;
+            background: white;
+        }
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            outline: none;
+            border-radius: 3px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            width: 16px;
+            height: 16px;
+            background: #ff6b35;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        button.run-btn {
+            width: 100%;
+            padding: 12px;
+            background: #ff6b35;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        button.run-btn:hover {
+            background: #e55a2b;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 15px;
+        }
+        .stat-box {
+            background: white;
+            padding: 12px;
+            border-radius: 4px;
+            border-left: 3px solid #ff6b35;
+        }
+        .stat-label {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 4px;
+        }
+        .stat-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 4px;
+            padding: 15px;
+            height: 200px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-top: 15px;
+        }
+        
+        .status-message {
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 12px;
+            font-size: 12px;
+            display: none;
+        }
+        .status-message.show { display: block; }
+        .status-message.info { background: #e3f2fd; color: #1565c0; }
+        .status-message.success { background: #e8f5e9; color: #2e7d32; }
+        .status-message.error { background: #ffebee; color: #c62828; }
+        
+        @media (max-width: 768px) {
+            .experiment-toggle {
+                top: 70px;
+                right: 15px;
+                padding: 10px 20px;
+                font-size: 13px;
+            }
+            
+            .experiment-panel {
+                width: 90%;
+                max-width: 90%;
+                right: -100%;
+            }
+            
+            .theory-panel.experiment-open {
+                margin-right: 0;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="top-nav">
+        <div class="nav-title">Combustion Flame Analysis - Class 8 Chemistry</div>
+        <a href="/" class="back-link">Back to Home</a>
+    </div>
+    
+    <button class="experiment-toggle" id="experimentToggle">
+        Open Experiment
+    </button>
+    
+    <div class="content-wrapper">
+        <div class="theory-panel" id="theoryPanel">
+            <article class="prose">
+                <h1>Combustion and Flame Analysis</h1>
+                
+                <p>Fire has captivated humanity since ancient times. The dancing flames of a candle, the roaring fire of a furnace, or the controlled burn in a laboratory burner—all represent the fascinating chemical process of combustion. Understanding flames helps us harness energy safely and efficiently.</p>
+                
+                <h2>What is Combustion?</h2>
+                
+                <p>Combustion is a chemical reaction between a fuel and an oxidant (usually oxygen from air) that produces heat and light. It is one of the most important chemical reactions in our daily lives, powering vehicles, generating electricity, cooking food, and providing warmth.</p>
+                
+                <p>The general form of a combustion reaction can be written as:</p>
+                
+                <div class="formula">Fuel + Oxygen → Carbon Dioxide + Water + Heat + Light</div>
+                
+                <p>For combustion to occur, three elements must be present simultaneously, often called the "fire triangle": fuel, oxygen, and heat (ignition temperature). Remove any one of these, and combustion cannot sustain itself.</p>
+                
+                <h2>Complete vs Incomplete Combustion</h2>
+                
+                <h3>Complete Combustion</h3>
+                
+                <p>Complete combustion occurs when there is sufficient oxygen available for the fuel to react completely. In this case, hydrocarbons (fuels containing carbon and hydrogen) produce only carbon dioxide and water as products.</p>
+                
+                <p>For methane, the primary component of natural gas:</p>
+                
+                <div class="formula">CH₄ + 2O₂ → CO₂ + 2H₂O + Energy</div>
+                
+                <p>Complete combustion is characterized by a blue flame, which indicates high temperature and efficient burning. There is minimal smoke or soot production, and maximum energy is released per unit of fuel consumed.</p>
+                
+                <h3>Incomplete Combustion</h3>
+                
+                <p>When oxygen supply is limited, incomplete combustion occurs. Instead of carbon dioxide, the products include carbon monoxide (a toxic gas) and elemental carbon (soot).</p>
+                
+                <div class="formula">2CH₄ + 3O₂ → 2CO + 4H₂O + Energy (less than complete combustion)</div>
+                
+                <p>Incomplete combustion produces yellow or orange flames due to glowing carbon particles. It is less efficient, releases less energy, produces smoke and soot, and generates dangerous carbon monoxide. This is why proper ventilation is crucial when burning fuels indoors.</p>
+                
+                <h2>Structure of a Flame</h2>
+                
+                <p>A typical flame, such as that from a candle or bunsen burner, has a distinct structure with multiple zones, each with different characteristics and temperatures.</p>
+                
+                <h3>The Dark Inner Zone</h3>
+                
+                <p>At the very base of the flame lies the dark inner zone. Here, the fuel (whether solid, liquid, or gas) is being heated and vaporized, but combustion has not yet begun because the temperature is insufficient and oxygen has not yet mixed properly with the fuel vapors. This zone is relatively cool compared to the rest of the flame.</p>
+                
+                <h3>The Luminous Zone</h3>
+                
+                <p>Surrounding the dark zone is the luminous (bright) zone, which typically appears yellow or orange. This is where partial combustion occurs. The characteristic color comes from tiny particles of carbon that are heated to incandescence—they glow brightly as they burn. This zone has moderate temperatures and produces much of the visible light we associate with flames.</p>
+                
+                <p>The presence of these glowing carbon particles indicates incomplete combustion. In the luminous zone, there isn't enough oxygen for complete reaction, so carbon particles form temporarily before eventually burning as they reach the outer regions of the flame.</p>
+                
+                <h3>The Non-Luminous Outer Zone</h3>
+                
+                <p>The outermost zone is where complete combustion occurs. Here, sufficient oxygen is available, and temperatures are highest. This zone may appear blue or nearly invisible. The blue color indicates complete combustion—all the carbon has reacted to form carbon dioxide rather than glowing as particles.</p>
+                
+                <p>This is the hottest part of the flame and is preferred for heating in laboratory burners and industrial furnaces. Jewelers and metalworkers specifically use this part of the flame for their work because of its high, consistent temperature.</p>
+                
+                <h2>Effect of Airflow on Combustion</h2>
+                
+                <p>The amount of air (oxygen) supplied to a flame dramatically affects its characteristics, temperature, color, and efficiency.</p>
+                
+                <h3>Low Airflow</h3>
+                
+                <p>With insufficient air supply, combustion is incomplete. The flame becomes yellow or orange due to glowing carbon particles, is relatively cool, produces smoke and soot, and burns inefficiently. While such flames may look dramatic, they waste fuel and create pollution.</p>
+                
+                <h3>Optimal Airflow</h3>
+                
+                <p>When the air-to-fuel ratio is properly balanced, combustion is complete and efficient. The flame appears blue, burns at maximum temperature, produces minimal pollutants, and releases maximum energy from the fuel. This is the ideal condition for most heating and cooking applications.</p>
+                
+                <h3>Excessive Airflow</h3>
+                
+                <p>Too much air can actually cool the flame, reducing combustion efficiency. The excess air doesn't participate in the reaction but absorbs heat, lowering the flame temperature. In extreme cases, excessive airflow can even extinguish the flame by cooling it below its ignition temperature.</p>
+                
+                <h2>Common Fuels and Their Combustion</h2>
+                
+                <h3>Methane (CH₄)</h3>
+                
+                <p>Methane is the simplest hydrocarbon and the primary component of natural gas. It's widely used for heating, cooking, and power generation. When burned with adequate oxygen, it produces a clean blue flame and releases significant energy.</p>
+                
+                <p>One mole of methane releases approximately 890 kilojoules of energy when completely combusted. Its high energy density and relatively clean burning make it one of the preferred fossil fuels for many applications.</p>
+                
+                <h3>Propane (C₃H₈)</h3>
+                
+                <p>Propane is commonly used in portable stoves, heaters, and as fuel for vehicles. It requires more oxygen than methane for complete combustion:</p>
+                
+                <div class="formula">C₃H₈ + 5O₂ → 3CO₂ + 4H₂O + Energy</div>
+                
+                <p>Propane releases about 2,220 kilojoules per mole, making it an energy-dense fuel. It's stored as a liquid under moderate pressure, making it convenient for portable applications where pipeline natural gas isn't available.</p>
+                
+                <h2>Flame Temperature and Color</h2>
+                
+                <p>Different fuels and combustion conditions produce flames of varying temperatures and colors. Understanding this relationship helps in selecting appropriate fuels for specific applications and in diagnosing combustion problems.</p>
+                
+                <p>Typical flame temperatures include:</p>
+                
+                <ul>
+                    <li><strong>Candle flame:</strong> 800-1000°C, produces yellow-orange light from glowing soot</li>
+                    <li><strong>Natural gas (methane):</strong> 1400-1800°C with proper air mixing</li>
+                    <li><strong>Propane:</strong> 1900-2000°C, burns slightly hotter than methane</li>
+                    <li><strong>Oxyacetylene torch:</strong> 3000-3500°C, uses pure oxygen instead of air</li>
+                    <li><strong>Wood fire:</strong> 600-900°C in the main body, hotter in coals</li>
+                </ul>
+                
+                <p>The color of a flame provides visual clues about its temperature and combustion quality. Red and orange flames (600-1000°C) indicate relatively cool, often incomplete combustion. Yellow flames (1000-1200°C) show moderate temperatures with glowing carbon. Blue flames (1200-1800°C) indicate hot, complete combustion with no soot. White or violet flames (above 1800°C) represent extremely hot combustion.</p>
+                
+                <h2>Factors Affecting Flame Characteristics</h2>
+                
+                <p>Several factors influence how a flame burns and what it looks like:</p>
+                
+                <p><strong>Fuel Type:</strong> Different fuels have different energy contents and require different amounts of oxygen. This affects flame temperature, color, and behavior.</p>
+                
+                <p><strong>Oxygen Availability:</strong> The amount of oxygen controls whether combustion is complete or incomplete, directly affecting flame color, temperature, and efficiency.</p>
+                
+                <p><strong>Fuel-to-Air Ratio:</strong> The mixture of fuel and air must be within specific limits for combustion to occur. Too much fuel creates a rich mixture with incomplete combustion. Too much air creates a lean mixture that may not burn efficiently or may extinguish.</p>
+                
+                <p><strong>Pressure:</strong> Higher pressure can increase flame temperature and intensity by forcing more molecules into the reaction zone.</p>
+                
+                <p><strong>Ambient Conditions:</strong> Surrounding temperature, humidity, and air currents all affect combustion behavior and flame stability.</p>
+                
+                <h2>Safety Considerations</h2>
+                
+                <p>Working with flames and combustion requires respect and proper safety measures. Understanding the hazards helps prevent accidents and ensures safe operation.</p>
+                
+                <p><strong>Carbon Monoxide Poisoning:</strong> Incomplete combustion produces carbon monoxide, an odorless, colorless, deadly gas. Always ensure adequate ventilation when burning fuels indoors. Never use outdoor cooking equipment inside enclosed spaces.</p>
+                
+                <p><strong>Fire Hazards:</strong> Keep flammable materials away from open flames. Have appropriate fire extinguishing equipment readily available. Never leave burning materials unattended.</p>
+                
+                <p><strong>Burns:</strong> Flames can cause severe burns. Use proper protective equipment and maintain safe distances. Remember that surfaces heated by flames remain dangerously hot even after the flame is removed.</p>
+                
+                <p><strong>Explosion Risks:</strong> Fuel-air mixtures within certain concentration ranges can explode rather than burn steadily. Proper ventilation and controlled fuel delivery prevent explosive accumulations.</p>
+                
+                <h2>Applications of Combustion</h2>
+                
+                <p>Understanding combustion principles enables numerous practical applications that shape our modern world.</p>
+                
+                <p><strong>Energy Generation:</strong> Power plants burn fossil fuels to generate electricity. Gas turbines in power stations use carefully controlled combustion to drive generators producing electricity for millions of homes.</p>
+                
+                <p><strong>Transportation:</strong> Internal combustion engines in cars, trucks, ships, and aircraft convert fuel energy into mechanical work through controlled burning of gasoline, diesel, or jet fuel.</p>
+                
+                <p><strong>Industrial Heating:</strong> Furnaces, kilns, and industrial burners use combustion to reach high temperatures needed for metalworking, glass making, ceramics, and chemical processing.</p>
+                
+                <p><strong>Domestic Use:</strong> We use combustion daily for cooking on gas stoves, heating homes with furnaces or boilers, and heating water.</p>
+                
+                <p><strong>Waste Disposal:</strong> Controlled incineration safely disposes of certain types of waste while potentially recovering energy from the process.</p>
+                
+                <h2>Environmental Impact</h2>
+                
+                <p>While combustion provides enormous benefits, it also has environmental consequences that must be managed responsibly.</p>
+                
+                <p>Complete combustion of fossil fuels produces carbon dioxide, a greenhouse gas contributing to climate change. Even clean-burning fuels release CO₂, though they produce less than dirty-burning alternatives.</p>
+                
+                <p>Incomplete combustion produces particulate matter (soot) and various pollutants including carbon monoxide, unburned hydrocarbons, and nitrogen oxides. These contribute to air pollution and health problems.</p>
+                
+                <p>Improving combustion efficiency, developing cleaner fuels, and transitioning to non-combustion energy sources are important strategies for reducing environmental impact while maintaining energy needs.</p>
+            </article>
+        </div>
+        
+        <div class="experiment-panel" id="experimentPanel">
+            <div class="resize-handle" id="resizeHandle"></div>
+            <div class="experiment-content">
+                <div class="visualization-container">
+                    <div class="viz-title">Flame Visualization</div>
+                    <div class="canvas-container">
+                        <div id="p5Container"></div>
+                    </div>
+                </div>
+                
+                <div class="controls-container">
+                    <div class="section-title">Experiment Controls</div>
+                    
+                    <div class="control-group">
+                        <label class="control-label">Fuel Type</label>
+                        <select id="fuel">
+                            <option value="0">Methane (CH₄)</option>
+                            <option value="1">Propane (C₃H₈)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label class="control-label">
+                            Airflow Rate
+                            <span class="control-value" id="airflowVal">1.0</span>
+                        </label>
+                        <input type="range" id="airflow" min="0.5" max="2.0" step="0.1" value="1.0">
+                    </div>
+
+                    <button class="run-btn" id="runBtn">Analyze Flame</button>
+
+                    <div class="status-message" id="status"></div>
+                </div>
+                
+                <div class="controls-container">
+                    <div class="section-title">Flame Characteristics</div>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Avg Intensity</div>
+                            <div class="stat-value" id="avgIntensity">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Max Intensity</div>
+                            <div class="stat-value" id="maxIntensity">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Est. Temperature</div>
+                            <div class="stat-value" id="maxTemp">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Quality</div>
+                            <div class="stat-value" id="quality">-</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="visualization-container" style="background: white;">
+                    <div class="section-title">Height Profile</div>
+                    <div class="chart-container">
+                        <canvas id="profileChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let predictionData = null;
+        let gridData = [];
+        let particles = [];
+        let chart = null;
+
+        const toggle = document.getElementById('experimentToggle');
+        const panel = document.getElementById('experimentPanel');
+        const theoryPanel = document.getElementById('theoryPanel');
+        let customPanelWidth = null;
+        
+        toggle.addEventListener('click', () => {
+            const isOpen = panel.classList.contains('open');
+            
+            if (isOpen) {
+                const currentWidth = panel.offsetWidth;
+                customPanelWidth = currentWidth;
+                panel.classList.remove('open');
+                theoryPanel.classList.remove('experiment-open');
+                panel.style.width = '';
+                theoryPanel.style.marginRight = '';
+                toggle.textContent = 'Open Experiment';
+                toggle.classList.remove('active');
+            } else {
+                panel.classList.add('open');
+                theoryPanel.classList.add('experiment-open');
+                if (customPanelWidth) {
+                    panel.style.width = `${customPanelWidth}px`;
+                    theoryPanel.style.marginRight = `${customPanelWidth}px`;
+                }
+                toggle.textContent = 'Close Experiment';
+                toggle.classList.add('active');
+            }
+        });
+
+        const resizeHandle = document.getElementById('resizeHandle');
+        let isResizing = false;
+
+        resizeHandle.addEventListener('mousedown', (e) => {
+            isResizing = true;
+            document.body.style.cursor = 'ew-resize';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isResizing) return;
+            const newWidth = window.innerWidth - e.clientX;
+            const minWidth = window.innerWidth * 0.2667;
+            const maxWidth = window.innerWidth * 0.5;
+            if (newWidth >= minWidth && newWidth <= maxWidth) {
+                panel.style.width = `${newWidth}px`;
+                customPanelWidth = newWidth;
+                if (panel.classList.contains('open')) {
+                    theoryPanel.style.marginRight = `${newWidth}px`;
+                }
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            isResizing = false;
+            document.body.style.cursor = 'default';
+        });
+
+        document.getElementById('airflow').addEventListener('input', (e) => {
+            document.getElementById('airflowVal').textContent = parseFloat(e.target.value).toFixed(1);
+        });
+
+        class FlameParticle {
+            constructor(p, baseX, y, intensity, width) {
+                this.p = p;
+                this.baseX = baseX;
+                this.x = baseX + p.random(-width * 0.3, width * 0.3);
+                this.y = y;
+                this.intensity = intensity;
+                this.life = p.random(100, 200);
+                this.maxLife = this.life;
+                this.vx = p.random(-0.8, 0.8);
+                this.vy = p.random(-2, -3.5) * (0.5 + intensity);
+                this.size = p.random(4, 12) * intensity;
+                this.wobble = p.random(0, p.TWO_PI);
+                this.wobbleSpeed = p.random(0.1, 0.2);
+            }
+
+            update() {
+                this.x += this.vx + this.p.sin(this.wobble) * 0.5;
+                this.y += this.vy;
+                this.wobble += this.wobbleSpeed;
+                this.life -= 2;
+                this.size *= 0.98;
+                this.vy *= 0.98;
+            }
+
+            display() {
+                const p = this.p;
+                const lifeRatio = this.life / this.maxLife;
+                const alpha = p.map(lifeRatio, 0, 1, 0, 200);
+                
+                p.noStroke();
+                
+                // Color based on intensity and life
+                if (this.intensity > 1.3) {
+                    // Hot core - red to orange
+                    const r = 255;
+                    const g = p.map(lifeRatio, 0, 1, 200, 50);
+                    const b = 0;
+                    p.fill(r, g, b, alpha);
+                } else if (this.intensity > 0.8) {
+                    // Medium - orange to yellow
+                    const r = 255;
+                    const g = p.map(lifeRatio, 0, 1, 255, 120);
+                    const b = p.map(lifeRatio, 0, 1, 100, 0);
+                    p.fill(r, g, b, alpha);
+                } else {
+                    // Cool - yellow to white
+                    const r = 255;
+                    const g = 255;
+                    const b = p.map(lifeRatio, 0, 1, 200, 50);
+                    p.fill(r, g, b, alpha);
+                }
+                
+                p.circle(this.x, this.y, this.size);
+            }
+
+            isDead() {
+                return this.life <= 0;
+            }
+        }
+
+        async function fetchPrediction() {
+            const fuel = parseInt(document.getElementById('fuel').value);
+            const airflow = parseFloat(document.getElementById('airflow').value);
+
+            showStatus('info', 'Analyzing flame pattern using ML model...');
+
+            try {
+                const response = await fetch('http://localhost:8000/infer/class8_flame', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        inputs: { X: [fuel, airflow] }
+                    })
+                });
+
+                if (!response.ok) throw new Error('API request failed');
+
+                const data = await response.json();
+                predictionData = data.values;
+                
+                gridData = [];
+                for (let i = 0; i < 4; i++) {
+                    gridData[i] = [];
+                    for (let j = 0; j < 4; j++) {
+                        gridData[i][j] = predictionData[i * 4 + j];
+                    }
+                }
+
+                const avg = predictionData.reduce((a, b) => a + b, 0) / predictionData.length;
+                const max = Math.max(...predictionData);
+                
+                document.getElementById('avgIntensity').textContent = avg.toFixed(2);
+                document.getElementById('maxIntensity').textContent = max.toFixed(2);
+                document.getElementById('maxTemp').textContent = Math.round(max * 900 + 500) + '°C';
+                
+                let quality = 'Poor';
+                if (avg > 1.2) quality = 'Excellent';
+                else if (avg > 0.8) quality = 'Good';
+                else if (avg > 0.5) quality = 'Fair';
+                document.getElementById('quality').textContent = quality;
+
+                particles = [];
+                updateChart();
+                showStatus('success', 'Flame analysis complete. Observe the combustion pattern.');
+
+            } catch (err) {
+                showStatus('error', 'Error: ' + err.message + '. Check if API server is running.');
+                predictionData = null;
+            }
+        }
+
+        function showStatus(type, message) {
+            const status = document.getElementById('status');
+            status.className = `status-message show ${type}`;
+            status.textContent = message;
+        }
+
+        function updateChart() {
+            if (chart) chart.destroy();
+
+            // Average intensity per row (height level)
+            const rowAverages = gridData.map(row => {
+                return row.reduce((a, b) => a + b, 0) / row.length;
+            });
+
+            const labels = ['Base', 'Lower Mid', 'Upper Mid', 'Tip'];
+            
+            const ctx = document.getElementById('profileChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Avg Intensity',
+                        data: rowAverages,
+                        borderColor: '#ff6b35',
+                        backgroundColor: 'rgba(255, 107, 53, 0.1)',
+                        borderWidth: 3,
+                        tension: 0.4,
+                        fill: true,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#ff6b35'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: true,
+                            text: 'Flame Intensity by Height',
+                            font: { size: 14 }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Intensity' },
+                            grid: { color: '#f0f0f0' }
+                        },
+                        x: {
+                            grid: { color: '#f0f0f0' }
+                        }
+                    }
+                }
+            });
+        }
+
+        const sketch = (p) => {
+            let flameBase = 400;
+
+            p.setup = () => {
+                const container = document.getElementById('p5Container');
+                const w = container.offsetWidth;
+                p.createCanvas(w, 450).parent('p5Container');
+            };
+
+            p.windowResized = () => {
+                const container = document.getElementById('p5Container');
+                const w = container.offsetWidth;
+                p.resizeCanvas(w, 450);
+            };
+
+            p.draw = () => {
+                p.background(10, 10, 15);
+
+                if (!gridData || gridData.length === 0) {
+                    p.fill(150);
+                    p.textAlign(p.CENTER, p.CENTER);
+                    p.textSize(16);
+                    p.text('Click "Analyze Flame" to visualize combustion', p.width/2, p.height/2);
+                    return;
+                }
+
+                const centerX = p.width / 2;
+                const flameHeight = 350;
+                const baseWidth = 120;
+
+                // Calculate flame shape from grid
+                // Row 0 = base (bottom), Row 3 = tip (top)
+                const heights = [0, 0.33, 0.66, 1.0]; // Normalized heights for 4 rows
+                
+                for (let row = 0; row < 4; row++) {
+                    const rowIntensity = gridData[row];
+                    const avgRowIntensity = rowIntensity.reduce((a, b) => a + b, 0) / rowIntensity.length;
+                    
+                    // Calculate width at this height based on intensity
+                    const heightRatio = heights[row];
+                    const baseWidthAtHeight = baseWidth * (1 - heightRatio * 0.7);
+                    const intensityFactor = p.map(avgRowIntensity, 0, 2, 0.6, 1.2);
+                    const widthAtHeight = baseWidthAtHeight * intensityFactor;
+                    
+                    const y = flameBase - (heightRatio * flameHeight);
+                    
+                    // Spawn particles across the width at this height
+                    if (p.frameCount % 2 === 0) {
+                        const numParticles = Math.floor(avgRowIntensity * 3);
+                        for (let i = 0; i < numParticles; i++) {
+                            particles.push(new FlameParticle(
+                                p,
+                                centerX,
+                                y,
+                                avgRowIntensity,
+                                widthAtHeight
+                            ));
+                        }
+                    }
+                }
+
+                // Update and display particles
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    particles[i].update();
+                    particles[i].display();
+                    
+                    if (particles[i].isDead()) {
+                        particles.splice(i, 1);
+                    }
+                }
+
+                // Draw flame outline/glow
+                p.noFill();
+                for (let glowSize = 3; glowSize > 0; glowSize--) {
+                    const alpha = 30 / glowSize;
+                    p.stroke(255, 150, 50, alpha);
+                    p.strokeWeight(glowSize * 8);
+                    
+                    p.beginShape();
+                    for (let row = 0; row < 4; row++) {
+                        const rowIntensity = gridData[row];
+                        const avgRowIntensity = rowIntensity.reduce((a, b) => a + b, 0) / rowIntensity.length;
+                        
+                        const heightRatio = heights[row];
+                        const baseWidthAtHeight = baseWidth * (1 - heightRatio * 0.7);
+                        const intensityFactor = p.map(avgRowIntensity, 0, 2, 0.6, 1.2);
+                        const widthAtHeight = baseWidthAtHeight * intensityFactor;
+                        
+                        const y = flameBase - (heightRatio * flameHeight);
+                        
+                        // Left side
+                        p.curveVertex(centerX - widthAtHeight/2, y);
+                    }
+                    
+                    // Right side (reverse)
+                    for (let row = 3; row >= 0; row--) {
+                        const rowIntensity = gridData[row];
+                        const avgRowIntensity = rowIntensity.reduce((a, b) => a + b, 0) / rowIntensity.length;
+                        
+                        const heightRatio = heights[row];
+                        const baseWidthAtHeight = baseWidth * (1 - heightRatio * 0.7);
+                        const intensityFactor = p.map(avgRowIntensity, 0, 2, 0.6, 1.2);
+                        const widthAtHeight = baseWidthAtHeight * intensityFactor;
+                        
+                        const y = flameBase - (heightRatio * flameHeight);
+                        
+                        p.curveVertex(centerX + widthAtHeight/2, y);
+                    }
+                    p.endShape(p.CLOSE);
+                }
+
+                // Draw burner base
+                p.noStroke();
+                p.fill(60, 60, 70);
+                p.rect(centerX - 80, flameBase, 160, 30, 5);
+                
+                // Burner holes
+                for (let i = 0; i < 5; i++) {
+                    p.fill(30, 30, 40);
+                    const x = centerX - 60 + i * 30;
+                    p.circle(x, flameBase + 15, 8);
+                }
+
+                // Labels
+                p.fill(200);
+                p.noStroke();
+                p.textSize(12);
+                p.textAlign(p.CENTER);
+                p.text('Burner', centerX, flameBase + 50);
+            };
+        };
+
+        new p5(sketch);
+        document.getElementById('runBtn').addEventListener('click', fetchPrediction);
+    </script>
+</body>
+</html>
